@@ -122,7 +122,7 @@ th:first-child,td:first-child{text-align:left}
       <div><h1 id="tname">Fecha FIFA</h1><p class="sub" id="tsub">Cargando…</p></div>
       <div class="tools"><select id="tsel" aria-label="Torneo"></select><button class="ghost" id="goNew">Nuevo torneo</button></div>
     </div>
-    <div class="podium" id="podium" aria-label="Podio por series ganadas"></div>
+    <div class="podium" id="podium" aria-label="Podio por cruces ganados"></div>
     <div id="champ"></div>
   </div>
 </header>
@@ -139,8 +139,8 @@ th:first-child,td:first-child{text-align:left}
   </div></section>
 
   <section class="band" style="padding-top:0"><div class="wrap two">
-    <div class="card"><h2>Tabla</h2><div class="scroll"><table><thead><tr><th>Jugador</th><th>G</th><th>E</th><th>P</th><th class="hide-s">PJ</th><th>% vict.</th><th>Pts</th><th class="hide-s">Racha</th></tr></thead><tbody id="tbl"></tbody></table></div>
-      <p class="muted" style="font-size:14px;margin:10px 0 0">Podio por series ganadas; si empatan, desempata por puntos (3 por serie ganada, 1 por empate) y después por diferencia.</p></div>
+    <div class="card"><h2>Tabla</h2><div class="scroll"><table><thead><tr><th>Jugador</th><th>Cruces</th><th>G</th><th>E</th><th>P</th><th class="hide-s">PJ</th><th>% vict.</th><th class="hide-s">Racha</th></tr></thead><tbody id="tbl"></tbody></table></div>
+      <p class="muted" style="font-size:14px;margin:10px 0 0">Gana el cruce quien le saca más series al otro. Campeón: el que gana sus dos cruces, o gana uno y empata el otro. Si nadie lo logra, desempata por series ganadas.</p></div>
     <div class="card"><h2>Historial</h2><ul class="log" id="log"></ul></div>
   </div></section>
 
@@ -148,7 +148,7 @@ th:first-child,td:first-child{text-align:left}
     <h2>Historia</h2>
     <div class="hist">
       <div class="card"><h2 style="font-size:26px">Vitrina</h2><div class="shelf" id="shelf"></div><ul class="tl" id="tl"></ul></div>
-      <div class="card"><h2 style="font-size:26px">Series ganadas por torneo</h2><div id="bars"></div><p class="muted" style="font-size:14px;margin:4px 0 0">La estrella marca al campeón de cada torneo cerrado.</p></div>
+      <div class="card"><h2 style="font-size:26px">Series ganadas por torneo</h2><div id="bars"></div><p class="muted" style="font-size:14px;margin:4px 0 0">La estrella marca al campeón de cada torneo cerrado (definido por cruces, no por total de series).</p></div>
       <div class="card"><h2 style="font-size:26px">Carrera del torneo actual</h2><div class="lg" id="raceLg"></div><div class="fig" id="raceFig"><svg id="race" role="img" aria-label="Series ganadas acumuladas en el torneo actual"></svg></div><p class="muted" style="font-size:14px;margin:6px 0 0" id="raceNote"></p></div>
       <div class="card"><h2 style="font-size:26px">Tabla histórica</h2><div class="scroll"><table><thead><tr><th>Jugador</th><th>Títulos</th><th>G</th><th>E</th><th>P</th><th>% vict.</th></tr></thead><tbody id="allTbl"></tbody></table></div>
         <h3 style="margin:18px 0 8px;font-size:16px">Mano a mano histórico</h3><div id="allH2h"></div></div>
@@ -212,11 +212,14 @@ function h2h(t, a, b) {
   return r;
 }
 function table(t) {
-  const st = Object.fromEntries(t.players.map(p => [p, {p, W: 0, D: 0, L: 0, form: []}]));
-  for (const [a, b] of pairs(t)) { const [w, d, l] = h2h(t, a, b); st[a].W += w; st[a].D += d; st[a].L += l; st[b].W += l; st[b].D += d; st[b].L += w; }
+  // Cruce = mano a mano: lo gana quien tiene más series ganadas contra el otro; si quedan iguales, cruce empatado.
+  const st = Object.fromEntries(t.players.map(p => [p, {p, W: 0, D: 0, L: 0, mW: 0, mD: 0, mL: 0, form: []}]));
+  for (const [a, b] of pairs(t)) { const [w, d, l] = h2h(t, a, b); st[a].W += w; st[a].D += d; st[a].L += l; st[b].W += l; st[b].D += d; st[b].L += w;
+    if (w > l) { st[a].mW++; st[b].mL++; } else if (l > w) { st[b].mW++; st[a].mL++; } else { st[a].mD++; st[b].mD++; } }
   for (const s of tSeries(t)) { const ra = s.w === 'a' ? 'W' : s.w === 'b' ? 'L' : 'D'; st[s.a]?.form.push(ra); st[s.b]?.form.push(ra === 'W' ? 'L' : ra === 'L' ? 'W' : 'D'); }
   return Object.values(st).map(x => ({...x, PJ: x.W + x.D + x.L, pts: x.W * 3 + x.D, dif: x.W - x.L}))
-    .sort((x, y) => y.W - x.W || y.pts - x.pts || y.dif - x.dif || x.p.localeCompare(y.p));
+    // Campeón: gana todos sus cruces, o gana y empata. Si nadie lo logra (o empatan dos), desempata por series ganadas.
+    .sort((x, y) => y.mW - x.mW || y.mD - x.mD || y.W - x.W || y.pts - x.pts || y.dif - x.dif || x.p.localeCompare(y.p));
 }
 
 const crown = '<svg class="crown" viewBox="0 0 48 28" aria-hidden="true"><path d="M4 24 2 6l12 9L24 2l10 13 12-9-2 18Z" fill="#f2c230" stroke="#7a5a00" stroke-width="2" stroke-linejoin="round"/></svg>';
@@ -230,14 +233,14 @@ function render() {
   $('tsub').textContent = `${t.closed ? 'Torneo cerrado' : 'En juego'} · ${t.players.join(', ')} · ${total} series jugadas`;
   const top = tb.slice(0, 3), order = [[top[1], 'p2', 2], [top[0], 'p1', 1], [top[2], 'p3', 3]];
   $('podium').classList.toggle('noanim', !firstPaint); firstPaint = false;
-  $('podium').innerHTML = order.map(([x, cls, n]) => !x ? '<div></div>' : `<div class="step ${cls}"><div class="who">${n === 1 ? crown : ''}<div class="av" style="${avSt(x.p)}">${esc(x.p[0])}</div><div class="name">${esc(x.p)}</div>${club(x.p) ? `<div class="club">${esc(club(x.p))}</div>` : ''}</div><div class="block"><span class="num">${x.W}</span><small>series ganadas</small><small>${x.pts} pts</small><span class="pos">${n}º</span></div></div>`).join('');
-  $('champ').innerHTML = t.closed && tb[0] ? `<div class="champ">Campeón: ${esc(tb[0].p)} con ${tb[0].W} series ganadas</div>` : '';
+  $('podium').innerHTML = order.map(([x, cls, n]) => !x ? '<div></div>' : `<div class="step ${cls}"><div class="who">${n === 1 ? crown : ''}<div class="av" style="${avSt(x.p)}">${esc(x.p[0])}</div><div class="name">${esc(x.p)}</div>${club(x.p) ? `<div class="club">${esc(club(x.p))}</div>` : ''}</div><div class="block"><span class="num">${x.W}</span><small>series ganadas</small><small>Cruces ${x.mW}G ${x.mD}E ${x.mL}P</small><span class="pos">${n}º</span></div></div>`).join('');
+  $('champ').innerHTML = t.closed && tb[0] ? `<div class="champ">Campeón: ${esc(tb[0].p)} · cruces ${tb[0].mW}G ${tb[0].mD}E ${tb[0].mL}P · ${tb[0].W} series ganadas</div>` : '';
   $('cross').innerHTML = pairs(t).map(([a, b]) => { const [w, d, l] = h2h(t, a, b), n = w + d + l || 1;
     return `<div class="card"><div class="vs"><span class="pl"><span class="dot" style="background:${col(t, a)}"></span>${esc(a)}</span><span class="num">${w}<span class="muted"> – </span>${l}</span><span class="pl">${esc(b)}<span class="dot" style="background:${col(t, b)}"></span></span></div>
       <div class="bar"><i style="width:${w / n * 100}%;background:${col(t, a)}"></i><i style="width:${d / n * 100}%;background:#8a948c"></i><i style="width:${l / n * 100}%;background:${col(t, b)}"></i></div>
       <div class="legend"><span>${w} G</span><span>${d} empate${d === 1 ? '' : 's'}</span><span>${l} G</span></div>
       ${t.closed || !can ? '' : `<div class="btns"><button style="background:${col(t, a)}" data-a="${esc(a)}" data-b="${esc(b)}" data-w="a">Ganó ${esc(a)}</button><button class="d" data-a="${esc(a)}" data-b="${esc(b)}" data-w="d">Empate</button><button style="background:${col(t, b)}" data-a="${esc(a)}" data-b="${esc(b)}" data-w="b">Ganó ${esc(b)}</button></div>`}</div>`; }).join('');
-  $('tbl').innerHTML = tb.map(x => `<tr><td><span class="pl"><span class="dot" style="background:${col(t, x.p)}"></span>${esc(x.p)}</span>${club(x.p) ? `<div class="muted" style="font-size:13px;padding-left:20px">${esc(club(x.p))}</div>` : ''}</td><td>${x.W}</td><td>${x.D}</td><td>${x.L}</td><td class="hide-s">${x.PJ}</td><td>${x.PJ ? Math.round(x.W / x.PJ * 100) : 0}%</td><td><b>${x.pts}</b></td><td class="hide-s"><span class="form">${x.form.slice(-5).map(f => `<b class="${f}">${f === 'W' ? 'G' : f === 'L' ? 'P' : 'E'}</b>`).join('') || '<span class="muted">–</span>'}</span></td></tr>`).join('');
+  $('tbl').innerHTML = tb.map(x => `<tr><td><span class="pl"><span class="dot" style="background:${col(t, x.p)}"></span>${esc(x.p)}</span>${club(x.p) ? `<div class="muted" style="font-size:13px;padding-left:20px">${esc(club(x.p))}</div>` : ''}</td><td><b>${x.mW}-${x.mD}-${x.mL}</b></td><td>${x.W}</td><td>${x.D}</td><td>${x.L}</td><td class="hide-s">${x.PJ}</td><td>${x.PJ ? Math.round(x.W / x.PJ * 100) : 0}%</td><td class="hide-s"><span class="form">${x.form.slice(-5).map(f => `<b class="${f}">${f === 'W' ? 'G' : f === 'L' ? 'P' : 'E'}</b>`).join('') || '<span class="muted">–</span>'}</span></td></tr>`).join('');
   const baseN = Object.values(t.base || {}).reduce((n, v) => n + v[0] + v[1] + v[2], 0);
   const items = [...ts].reverse().slice(0, 40);
   $('log').innerHTML = items.map(s => `<li><span>${s.w === 'd' ? `${esc(s.a)} y ${esc(s.b)} empataron` : `<b>${esc(s.w === 'a' ? s.a : s.b)}</b> le ganó a ${esc(s.w === 'a' ? s.b : s.a)}`}</span><span style="display:flex;align-items:center;gap:4px"><time>${fmtD(s.created_at)}</time>${t.closed || !can ? '' : `<button class="x" data-del="${esc(s.id)}" aria-label="Borrar serie">✕</button>`}</span></li>`).join('')
