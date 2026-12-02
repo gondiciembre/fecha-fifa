@@ -35,6 +35,7 @@ drop policy if exists "ver torneos" on tournaments;
 create policy "ver torneos" on tournaments for select using (true);
 drop policy if exists "ver series" on series;
 create policy "ver series" on series for select using (true);
+grant select on tournaments, series to anon, authenticated;
 revoke insert, update, delete on tournaments, series from anon, authenticated;
 revoke all on app_secret from anon, authenticated;
 
