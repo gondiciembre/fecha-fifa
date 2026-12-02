@@ -45,6 +45,8 @@ button:focus-visible,select:focus-visible,input:focus-visible{outline:3px solid 
 .who{display:flex;flex-direction:column;align-items:center;gap:6px;margin-bottom:10px}
 .av{width:clamp(56px,10vw,84px);aspect-ratio:1;border-radius:50%;display:grid;place-items:center;font:400 clamp(26px,4.5vw,38px) Anton,sans-serif;color:#fff;border:4px solid #fff;box-shadow:0 8px 20px #0005}
 .crown{height:28px}
+.club{font-size:13px;color:#d8ecdd;margin-top:-4px}
+.av{overflow:hidden}
 .name{font-weight:700;font-size:20px}
 .block{width:100%;border-radius:12px 12px 0 0;display:flex;flex-direction:column;align-items:center;padding-top:14px;color:#1b1406;box-shadow:inset 0 6px 0 #ffffff66,inset 0 -10px 0 #0000001a,0 14px 30px #0004;transform-origin:bottom;animation:rise .9s cubic-bezier(.2,.8,.2,1) both}
 .block .num{font-size:clamp(40px,7vw,64px);line-height:1}
@@ -188,7 +190,15 @@ const sb = window.supabase && cfg.supabaseUrl && !cfg.supabaseUrl.includes('TU-P
 
 const T = () => tournaments.find(t => t.id === current) || tournaments.find(t => !t.closed) || tournaments[0];
 const allPlayers = () => [...new Set(tournaments.flatMap(t => t.players))];
-const pc = p => COLORS[Math.max(0, allPlayers().indexOf(p)) % COLORS.length];
+// Cada uno con su club: color de línea + camiseta del avatar (sin escudos).
+const KIT = {
+  Fer: {club: 'Bayern Múnich', c: '#dc052d', bg: 'radial-gradient(circle at 30% 25%,#ff3b55,#dc052d 55%,#9e0020)', fg: '#fff', ring: '#fff'},
+  Lu: {club: 'Barcelona', c: '#3b78dc', bg: 'repeating-linear-gradient(90deg,#a50044 0 20%,#004d98 20% 40%)', fg: '#fff', ring: '#edbb00'},
+  Gonza: {club: 'Real Madrid', c: '#b8860b', bg: 'radial-gradient(circle at 30% 25%,#fff,#f1f1f1 60%,#d9d9d9)', fg: '#1b2a5a', ring: '#c9a227'}
+};
+const pc = p => KIT[p]?.c || COLORS[Math.max(0, allPlayers().indexOf(p)) % COLORS.length];
+const club = p => KIT[p]?.club || '';
+const avSt = p => { const k = KIT[p]; return k ? `background:${k.bg};color:${k.fg};border-color:${k.ring};text-shadow:${k.fg === '#fff' ? '0 2px 0 #0006' : 'none'}` : `background:${pc(p)}`; };
 const col = (t, p) => pc(p);
 const pairs = t => { const r = []; t.players.forEach((a, i) => t.players.slice(i + 1).forEach(b => r.push([a, b]))); return r; };
 const tSeries = t => series.filter(s => s.tournament_id === t.id);
@@ -220,14 +230,14 @@ function render() {
   $('tsub').textContent = `${t.closed ? 'Torneo cerrado' : 'En juego'} · ${t.players.join(', ')} · ${total} series jugadas`;
   const top = tb.slice(0, 3), order = [[top[1], 'p2', 2], [top[0], 'p1', 1], [top[2], 'p3', 3]];
   $('podium').classList.toggle('noanim', !firstPaint); firstPaint = false;
-  $('podium').innerHTML = order.map(([x, cls, n]) => !x ? '<div></div>' : `<div class="step ${cls}"><div class="who">${n === 1 ? crown : ''}<div class="av" style="background:${col(t, x.p)}">${esc(x.p[0])}</div><div class="name">${esc(x.p)}</div></div><div class="block"><span class="num">${x.W}</span><small>series ganadas</small><small>${x.pts} pts</small><span class="pos">${n}º</span></div></div>`).join('');
+  $('podium').innerHTML = order.map(([x, cls, n]) => !x ? '<div></div>' : `<div class="step ${cls}"><div class="who">${n === 1 ? crown : ''}<div class="av" style="${avSt(x.p)}">${esc(x.p[0])}</div><div class="name">${esc(x.p)}</div>${club(x.p) ? `<div class="club">${esc(club(x.p))}</div>` : ''}</div><div class="block"><span class="num">${x.W}</span><small>series ganadas</small><small>${x.pts} pts</small><span class="pos">${n}º</span></div></div>`).join('');
   $('champ').innerHTML = t.closed && tb[0] ? `<div class="champ">Campeón: ${esc(tb[0].p)} con ${tb[0].W} series ganadas</div>` : '';
   $('cross').innerHTML = pairs(t).map(([a, b]) => { const [w, d, l] = h2h(t, a, b), n = w + d + l || 1;
     return `<div class="card"><div class="vs"><span class="pl"><span class="dot" style="background:${col(t, a)}"></span>${esc(a)}</span><span class="num">${w}<span class="muted"> – </span>${l}</span><span class="pl">${esc(b)}<span class="dot" style="background:${col(t, b)}"></span></span></div>
       <div class="bar"><i style="width:${w / n * 100}%;background:${col(t, a)}"></i><i style="width:${d / n * 100}%;background:#8a948c"></i><i style="width:${l / n * 100}%;background:${col(t, b)}"></i></div>
       <div class="legend"><span>${w} G</span><span>${d} empate${d === 1 ? '' : 's'}</span><span>${l} G</span></div>
       ${t.closed || !can ? '' : `<div class="btns"><button style="background:${col(t, a)}" data-a="${esc(a)}" data-b="${esc(b)}" data-w="a">Ganó ${esc(a)}</button><button class="d" data-a="${esc(a)}" data-b="${esc(b)}" data-w="d">Empate</button><button style="background:${col(t, b)}" data-a="${esc(a)}" data-b="${esc(b)}" data-w="b">Ganó ${esc(b)}</button></div>`}</div>`; }).join('');
-  $('tbl').innerHTML = tb.map(x => `<tr><td><span class="pl"><span class="dot" style="background:${col(t, x.p)}"></span>${esc(x.p)}</span></td><td>${x.W}</td><td>${x.D}</td><td>${x.L}</td><td class="hide-s">${x.PJ}</td><td>${x.PJ ? Math.round(x.W / x.PJ * 100) : 0}%</td><td><b>${x.pts}</b></td><td class="hide-s"><span class="form">${x.form.slice(-5).map(f => `<b class="${f}">${f === 'W' ? 'G' : f === 'L' ? 'P' : 'E'}</b>`).join('') || '<span class="muted">–</span>'}</span></td></tr>`).join('');
+  $('tbl').innerHTML = tb.map(x => `<tr><td><span class="pl"><span class="dot" style="background:${col(t, x.p)}"></span>${esc(x.p)}</span>${club(x.p) ? `<div class="muted" style="font-size:13px;padding-left:20px">${esc(club(x.p))}</div>` : ''}</td><td>${x.W}</td><td>${x.D}</td><td>${x.L}</td><td class="hide-s">${x.PJ}</td><td>${x.PJ ? Math.round(x.W / x.PJ * 100) : 0}%</td><td><b>${x.pts}</b></td><td class="hide-s"><span class="form">${x.form.slice(-5).map(f => `<b class="${f}">${f === 'W' ? 'G' : f === 'L' ? 'P' : 'E'}</b>`).join('') || '<span class="muted">–</span>'}</span></td></tr>`).join('');
   const baseN = Object.values(t.base || {}).reduce((n, v) => n + v[0] + v[1] + v[2], 0);
   const items = [...ts].reverse().slice(0, 40);
   $('log').innerHTML = items.map(s => `<li><span>${s.w === 'd' ? `${esc(s.a)} y ${esc(s.b)} empataron` : `<b>${esc(s.w === 'a' ? s.a : s.b)}</b> le ganó a ${esc(s.w === 'a' ? s.b : s.a)}`}</span><span style="display:flex;align-items:center;gap:4px"><time>${fmtD(s.created_at)}</time>${t.closed || !can ? '' : `<button class="x" data-del="${esc(s.id)}" aria-label="Borrar serie">✕</button>`}</span></li>`).join('')
@@ -256,7 +266,7 @@ function renderHist() {
   for (const {tb} of tabs) for (const x of tb) { tot[x.p].W += x.W; tot[x.p].D += x.D; tot[x.p].L += x.L; }
   const order = ps.slice().sort((a, b) => titles[b].length - titles[a].length || tot[b].W - tot[a].W);
   // vitrina
-  $('shelf').innerHTML = order.map(p => `<div class="r"><div class="av" style="background:${pc(p)}">${esc(p[0])}</div><div><div style="font-weight:700">${esc(p)}</div><div class="cups">${titles[p].length ? titles[p].map(n => `<span data-tip="${esc('Campeón ' + n)}">${cup}</span>`).join('') : '<span class="muted" style="font-size:14px">Sin títulos todavía</span>'}</div></div><div class="meta"><span class="num" style="font-size:28px;color:var(--ink)">${titles[p].length}</span><br>título${titles[p].length === 1 ? '' : 's'}</div></div>`).join('');
+  $('shelf').innerHTML = order.map(p => `<div class="r"><div class="av" style="${avSt(p)}">${esc(p[0])}</div><div><div style="font-weight:700">${esc(p)} <span class="muted" style="font-weight:400;font-size:14px">${esc(club(p))}</span></div><div class="cups">${titles[p].length ? titles[p].map(n => `<span data-tip="${esc('Campeón ' + n)}">${cup}</span>`).join('') : '<span class="muted" style="font-size:14px">Sin títulos todavía</span>'}</div></div><div class="meta"><span class="num" style="font-size:28px;color:var(--ink)">${titles[p].length}</span><br>título${titles[p].length === 1 ? '' : 's'}</div></div>`).join('');
   $('tl').innerHTML = tabs.slice().reverse().map(({t, tb}) => `<li><span>${esc(t.name)}</span><span>${t.closed ? `<b>${esc(tb[0]?.p || '–')}</b> campeón` : `En juego · lidera <b>${esc(tb[0]?.p || '–')}</b>`}</span></li>`).join('');
   // barras por torneo
   const maxW = Math.max(1, ...tabs.flatMap(({tb}) => tb.map(x => x.W)));
