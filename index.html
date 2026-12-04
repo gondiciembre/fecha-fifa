@@ -382,7 +382,7 @@ async function buildShare() {
   c.textAlign = 'center'; c.textBaseline = 'alphabetic'; c.font = '700 44px Barlow'; c.fillStyle = '#121812';
   const ftxt = t.closed ? `Campeón: ${lead.p}` : `Va primero: ${lead.p}`;
   c.fillText(`${ftxt} · cruces ${lead.mW}G ${lead.mD}E ${lead.mL}P`, W / 2, H - 70);
-  shareText = `${t.name}\n` + ps.map(([a, b]) => { const [w, d, l] = h2h(t, a, b); return `${a} ${w} - ${l} ${b}${d ? ` (${d} emp.)` : ''}`; }).join('\n') + `\n${ftxt}`;
+  shareText = `Resultado Fecha FIFA ${new Date().toLocaleDateString('es-AR', {day: '2-digit', month: '2-digit', year: 'numeric'})}`;
   const blob = await new Promise(r => cv.toBlob(r, 'image/png'));
   if (blob) { shareFile = new File([blob], `fecha-fifa-${t.name.replace(/\s+/g, '-').toLowerCase()}.png`, {type: 'image/png'}); shareFile._url = URL.createObjectURL(blob); }
 }
